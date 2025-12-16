@@ -1,0 +1,58 @@
+@startuml
+title Loan book
+autonumber
+
+actor User
+participant Application
+participant "Book Service" as BS
+participant "Loan Service" as LS
+database "DB" as DB
+
+' ==== 1. User opens book page ====
+User -> Application : request book info(bookId)
+activate Application
+Application -> Application : validate authentication
+Application -> BS : fetch book info(bookId)
+activate BS
+BS -> BS : validate request
+BS -> DB : select book by id
+DB --> BS : return book row
+BS --> Application : return book dto
+deactivate BS
+Application --> User : return book dto
+deactivate Application
+
+' ==== 2. User requests to loan this book ====
+User -> Application : loan book(bookId)
+activate Application
+Application -> Application : validate authentication
+
+Application -> LS : create loan request(memberId, bookId)
+activate LS
+LS -> LS : validate request
+
+' check book + member constraints
+LS -> DB : select book by id
+DB --> LS : return book row
+
+LS -> DB : select active loans for(bookId, memberId)
+DB --> LS : return active loans
+
+alt book available and no active loan
+  LS -> DB : insert loan(status=ACTIVE)
+  DB --> LS : ok
+  LS --> Application : return loan dto(success)
+  deactivate LS
+
+  Application --> User : show loan success
+  deactivate Application
+else book not available or member limit exceeded
+  LS --> Application : return error(reason)
+  deactivate LS
+
+  Application --> User : show loan failed(reason)
+  deactivate Application
+end
+
+destroy User
+@enduml
